@@ -1,5 +1,10 @@
 package com.example.aiassistant
 
+import android.Manifest
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -37,6 +42,20 @@ fun ChatScreen(vm: ChatViewModel) {
     var keyInput by remember { mutableStateOf("") }
     val accent by animateColorAsState(vm.mode.color, tween(600), label = "accent")
     val bg = MaterialTheme.colorScheme.background
+    val ctx = LocalContext.current
+    val (listening, startMic) = rememberMic { vm.send(it) }
+    val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+        if (bmp != null) { vm.send(input, bmp); input = "" }
+    }
+    val camPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) cam.launch(null)
+    }
+    val gal = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { u ->
+            ctx.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it) }
+                ?.let { vm.send(input, it); input = "" }
+        }
+    }
 
     LaunchedEffect(msgs.size, vm.loading) {
         val count = msgs.size + (if (vm.loading) 1 else 0)
@@ -81,6 +100,12 @@ fun ChatScreen(vm: ChatViewModel) {
             }
         }
 
+        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolBtn("📷") { camPerm.launch(Manifest.permission.CAMERA) }
+            ToolBtn("🖼️") { gal.launch("image/*") }
+            ToolBtn(if (listening) "🔴" else "🎤") { startMic() }
+            ToolBtn(if (vm.speak) "🔊" else "🔇") { vm.toggleSpeak() }
+        }
         InputBar(input, { input = it }, accent, enabled = !vm.loading) {
             vm.send(input); input = ""
         }
@@ -122,6 +147,14 @@ private fun Header(vm: ChatViewModel, accent: Color) {
             RoundBtn("🗑️") { vm.clearMemory() }
         }
     }
+}
+
+@Composable
+private fun ToolBtn(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)
+    ) { Text(label, fontSize = 18.sp) }
 }
 
 @Composable

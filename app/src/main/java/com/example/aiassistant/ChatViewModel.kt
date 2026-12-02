@@ -1,6 +1,12 @@
 package com.example.aiassistant
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.util.Base64
+import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,24 +29,34 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     var mode by mutableStateOf(Mode.NORMAL); private set
     var dark by mutableStateOf(true); private set
+    var speak by mutableStateOf(true); private set
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var apiKey by mutableStateOf(prefs.getString("gkey", "") ?: ""); private set
 
     val messages = dao.all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    fun toggleSpeak() { speak = !speak; if (!speak) Voice.stop() }
+    private fun b64(b: Bitmap): String {
+        val s = minOf(1f, 1024f / maxOf(b.width, b.height))
+        val bm = if (s < 1f) Bitmap.createScaledBitmap(b, (b.width * s).toInt(), (b.height * s).toInt(), true) else b
+        val o = ByteArrayOutputStream()
+        bm.compress(Bitmap.CompressFormat.JPEG, 80, o)
+        return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP)
+    }
     fun toggleTheme() { dark = !dark }
     fun changeMode(m: Mode) { mode = m }
     fun saveKey(k: String) { prefs.edit().putString("gkey", k.trim()).apply(); apiKey = k.trim() }
     fun resetKey() { prefs.edit().remove("gkey").apply(); apiKey = "" }
     fun clearMemory() = viewModelScope.launch { dao.clear() }
 
-    fun send(text: String) {
-        val t = text.trim()
+    fun send(text: String, image: Bitmap? = null) {
+        val t = text.trim().ifEmpty { if (image != null) "Is photo me kya hai?" else "" }
         if (t.isEmpty() || loading) return
+        Voice.stop()
         error = null
         viewModelScope.launch {
-            dao.insert(Msg(role = "user", text = t, mode = mode.name))
+            dao.insert(Msg(role = "user", text = if (image != null) "📷 $t" else t, mode = mode.name))
 
             // Ek command par mode change
             val target = Mode.values().firstOrNull { t.lowercase().contains(it.trigger) }
@@ -63,8 +79,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val history = messages.value.takeLast(20)
                     .map { it.role to it.text }
                     .dropWhile { it.first != "user" }
-                val reply = GeminiApi.chat(apiKey, mode.prompt, history)
+                val now = SimpleDateFormat("EEEE, dd MMM yyyy, hh:mm a", Locale("en", "IN")).format(Date())
+                val reply = GeminiApi.chat(apiKey, mode.prompt + " Abhi ka samay: " + now + ".", history, image?.let { b64(it) })
                 dao.insert(Msg(role = "assistant", text = reply, mode = mode.name))
+                if (speak) launch { Voice.speak(apiKey, reply) }
             } catch (e: Exception) {
                 error = e.message ?: "Kuch gadbad hui"
             } finally { loading = false }

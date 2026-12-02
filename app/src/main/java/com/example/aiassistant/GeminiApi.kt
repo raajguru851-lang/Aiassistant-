@@ -14,7 +14,7 @@ object GeminiApi {
     private const val MODEL = "gemini-3.8-flash"
     private val client = OkHttpClient.Builder().readTimeout(60, TimeUnit.SECONDS).build()
 
-    suspend fun chat(apiKey: String, system: String, history: List<Pair<String, String>>): String =
+    suspend fun chat(apiKey: String, system: String, history: List<Pair<String, String>>, image: String? = null): String =
         withContext(Dispatchers.IO) {
             val contents = JSONArray()
             history.forEach { (r, t) ->
@@ -22,6 +22,11 @@ object GeminiApi {
                     JSONObject()
                         .put("role", if (r == "assistant") "model" else "user")
                         .put("parts", JSONArray().put(JSONObject().put("text", t)))
+                )
+            }
+            if (image != null && contents.length() > 0) {
+                contents.getJSONObject(contents.length() - 1).getJSONArray("parts").put(
+                    JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", image))
                 )
             }
             val body = JSONObject()
