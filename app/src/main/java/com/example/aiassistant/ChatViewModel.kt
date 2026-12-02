@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.example.aiassistant.control.CommandRouter
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -21,7 +22,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     var mode by mutableStateOf(Mode.NORMAL); private set
-    var dark by mutableStateOf(false); private set
+    var dark by mutableStateOf(true); private set
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var apiKey by mutableStateOf(prefs.getString("gkey", "") ?: ""); private set
@@ -31,6 +32,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleTheme() { dark = !dark }
     fun changeMode(m: Mode) { mode = m }
     fun saveKey(k: String) { prefs.edit().putString("gkey", k.trim()).apply(); apiKey = k.trim() }
+    fun resetKey() { prefs.edit().remove("gkey").apply(); apiKey = "" }
     fun clearMemory() = viewModelScope.launch { dao.clear() }
 
     fun send(text: String) {
@@ -45,6 +47,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             if (target != null && t.length <= 30) {
                 mode = target
                 dao.insert(Msg(role = "assistant", text = "${target.emoji} ${target.label} mode on ho gaya.", mode = target.name))
+                return@launch
+            }
+
+            // Phone command (open <app>, call <number>)
+            val handled = CommandRouter.handle(getApplication(), t)
+            if (handled != null) {
+                dao.insert(Msg(role = "assistant", text = handled, mode = mode.name))
                 return@launch
             }
 
