@@ -30,12 +30,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     var mode by mutableStateOf(Mode.NORMAL); private set
     var dark by mutableStateOf(true); private set
     var speak by mutableStateOf(true); private set
+    var voiceMode by mutableStateOf(false); private set
+    var speaking by mutableStateOf(false); private set
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var apiKey by mutableStateOf(prefs.getString("gkey", "") ?: ""); private set
 
     val messages = dao.all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    fun startVoiceMode() { voiceMode = true; speak = true }
+    fun stopVoiceMode() { voiceMode = false; Voice.stop() }
     fun toggleSpeak() { speak = !speak; if (!speak) Voice.stop() }
     private fun b64(b: Bitmap): String {
         val s = minOf(1f, 1024f / maxOf(b.width, b.height))
@@ -80,9 +84,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     .map { it.role to it.text }
                     .dropWhile { it.first != "user" }
                 val now = SimpleDateFormat("EEEE, dd MMM yyyy, hh:mm a", Locale("en", "IN")).format(Date())
-                val reply = GeminiApi.chat(apiKey, mode.prompt + " Abhi ka samay: " + now + ".", history, image?.let { b64(it) })
+                val reply = GeminiApi.chat(apiKey, mode.prompt + " User ko pyaar se 'bbu jaan' bulao. Abhi ka samay: " + now + "." + (if (voiceMode) " Ye bolchaal (voice) hai: jawab sirf 1-2 chhote vaakya me do, bina emoji, markdown ya list ke. Agar user 'wake up' bole to samay ke hisaab se Good morning, Good afternoon ya Good evening bolkar pyaar se jagao." else ""), history, image?.let { b64(it) })
                 dao.insert(Msg(role = "assistant", text = reply, mode = mode.name))
-                if (speak) launch { Voice.speak(apiKey, reply) }
+                if (speak) launch { speaking = true; try { Voice.speak(apiKey, reply) } finally { speaking = false } }
             } catch (e: Exception) {
                 error = e.message ?: "Kuch gadbad hui"
             } finally { loading = false }

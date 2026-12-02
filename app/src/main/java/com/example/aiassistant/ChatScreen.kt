@@ -5,6 +5,9 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -47,6 +50,11 @@ fun ChatScreen(vm: ChatViewModel) {
     val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
         if (bmp != null) { vm.send(input, bmp); input = "" }
     }
+    LaunchedEffect(vm.voiceMode, vm.loading, vm.speaking, listening) {
+        if (vm.voiceMode && !vm.loading && !vm.speaking && !listening &&
+            ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) { delay(500); startMic() }
+    }
     val camPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) cam.launch(null)
     }
@@ -71,6 +79,7 @@ fun ChatScreen(vm: ChatViewModel) {
         )
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.16f).compositeOver(bg), bg)))
@@ -101,6 +110,7 @@ fun ChatScreen(vm: ChatViewModel) {
         }
 
         Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolBtn("🗣️") { vm.startVoiceMode(); startMic() }
             ToolBtn("📷") { camPerm.launch(Manifest.permission.CAMERA) }
             ToolBtn("🖼️") { gal.launch("image/*") }
             ToolBtn(if (listening) "🔴" else "🎤") { startMic() }
@@ -109,6 +119,8 @@ fun ChatScreen(vm: ChatViewModel) {
         InputBar(input, { input = it }, accent, enabled = !vm.loading) {
             vm.send(input); input = ""
         }
+    }
+    if (vm.voiceMode) VoiceOverlay(vm, listening)
     }
 }
 
@@ -145,6 +157,46 @@ private fun Header(vm: ChatViewModel, accent: Color) {
             RoundBtn(if (vm.dark) "☀️" else "🌙") { vm.toggleTheme() }
             RoundBtn("🔑") { vm.resetKey() }
             RoundBtn("🗑️") { vm.clearMemory() }
+        }
+    }
+}
+
+@Composable
+private fun VoiceOverlay(vm: ChatViewModel, listening: Boolean) {
+    val inf = rememberInfiniteTransition(label = "vo")
+    val s by inf.animateFloat(
+        1f, if (vm.speaking) 1.25f else 1.12f,
+        infiniteRepeatable(tween(if (vm.speaking) 450 else 1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "orb"
+    )
+    val status = when {
+        vm.loading -> "Soch rahi hoon…"
+        vm.speaking -> "Bol rahi hoon…"
+        listening -> "Sun rahi hoon… bolo"
+        else -> "Taiyaar…"
+    }
+    Box(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0A0A18), Color(0xFF1C1040))))
+            .pointerInput(Unit) { detectTapGestures { } },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Voice • Leda", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(48.dp))
+            Box(
+                Modifier.size(200.dp).scale(s).background(
+                    Brush.radialGradient(listOf(Color(0xFFD1C4E9), Color(0xFF7C4DFF), Color(0xFF304FFE))), CircleShape
+                )
+            )
+            Spacer(Modifier.height(40.dp))
+            Text(status, color = Color.White, fontSize = 20.sp)
+            Spacer(Modifier.height(56.dp))
+            Box(
+                Modifier.size(72.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1E2A5C))
+                    .clickable { vm.stopVoiceMode() },
+                contentAlignment = Alignment.Center
+            ) { Text("⏹", color = Color.White, fontSize = 28.sp) }
         }
     }
 }

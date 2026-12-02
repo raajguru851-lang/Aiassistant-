@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -25,6 +26,10 @@ object Voice {
         val pcm = models.firstNotNullOfOrNull { m -> runCatching { fetch(apiKey, m, text.take(600)) }.getOrNull() }
             ?: return@withContext
         play(pcm)
+        val t = track
+        val frames = pcm.size / 2
+        while (t != null && track === t && runCatching { t.playbackHeadPosition }.getOrDefault(frames) < frames) delay(100)
+        if (track === t) stop()
     }
 
     private fun fetch(apiKey: String, model: String, text: String): ByteArray {
