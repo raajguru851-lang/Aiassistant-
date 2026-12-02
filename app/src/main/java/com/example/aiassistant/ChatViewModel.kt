@@ -29,7 +29,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val messages = dao.all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun toggleTheme() { dark = !dark }
-    fun setMode(m: Mode) { mode = m }
+    fun changeMode(m: Mode) { mode = m }
     fun saveKey(k: String) { prefs.edit().putString("key", k.trim()).apply(); apiKey = k.trim() }
     fun clearMemory() = viewModelScope.launch { dao.clear() }
 

@@ -57,7 +57,7 @@ fun ChatScreen(vm: ChatViewModel) {
         LazyRow(contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(Mode.values().toList()) { m ->
                 FilterChip(
-                    selected = m == vm.mode, onClick = { vm.setMode(m) },
+                    selected = m == vm.mode, onClick = { vm.changeMode(m) },
                     label = { Text("${m.emoji} ${m.label}") }
                 )
             }
