@@ -10,27 +10,33 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-object ClaudeApi {
-    private const val MODEL = "claude-sonnet-5-5"
+object GeminiApi {
+    private const val MODEL = "gemini-3.8-flash"
     private val client = OkHttpClient.Builder().readTimeout(60, TimeUnit.SECONDS).build()
 
     suspend fun chat(apiKey: String, system: String, history: List<Pair<String, String>>): String =
         withContext(Dispatchers.IO) {
-            val msgs = JSONArray()
-            history.forEach { (r, t) -> msgs.put(JSONObject().put("role", r).put("content", t)) }
+            val contents = JSONArray()
+            history.forEach { (r, t) ->
+                contents.put(
+                    JSONObject()
+                        .put("role", if (r == "assistant") "model" else "user")
+                        .put("parts", JSONArray().put(JSONObject().put("text", t)))
+                )
+            }
             val body = JSONObject()
-                .put("model", MODEL).put("max_tokens", 1024)
-                .put("system", system).put("messages", msgs)
+                .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+                .put("contents", contents)
             val req = Request.Builder()
-                .url("https://api.anthropic.com/v1/messages")
-                .header("x-api-key", apiKey)
-                .header("anthropic-version", "2023-06-01")
+                .url("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
+                .header("x-goog-api-key", apiKey)
                 .post(body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             client.newCall(req).execute().use { res ->
                 val txt = res.body?.string().orEmpty()
                 if (!res.isSuccessful) error("API error ${res.code}: $txt")
-                JSONObject(txt).getJSONArray("content").getJSONObject(0).getString("text")
+                JSONObject(txt).getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
             }
         }
 }

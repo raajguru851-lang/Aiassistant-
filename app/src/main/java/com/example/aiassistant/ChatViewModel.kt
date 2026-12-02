@@ -24,13 +24,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     var dark by mutableStateOf(false); private set
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
-    var apiKey by mutableStateOf(prefs.getString("key", "") ?: ""); private set
+    var apiKey by mutableStateOf(prefs.getString("gkey", "") ?: ""); private set
 
     val messages = dao.all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun toggleTheme() { dark = !dark }
     fun changeMode(m: Mode) { mode = m }
-    fun saveKey(k: String) { prefs.edit().putString("key", k.trim()).apply(); apiKey = k.trim() }
+    fun saveKey(k: String) { prefs.edit().putString("gkey", k.trim()).apply(); apiKey = k.trim() }
     fun clearMemory() = viewModelScope.launch { dao.clear() }
 
     fun send(text: String) {
@@ -54,7 +54,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val history = messages.value.takeLast(20)
                     .map { it.role to it.text }
                     .dropWhile { it.first != "user" }
-                val reply = ClaudeApi.chat(apiKey, mode.prompt, history)
+                val reply = GeminiApi.chat(apiKey, mode.prompt, history)
                 dao.insert(Msg(role = "assistant", text = reply, mode = mode.name))
             } catch (e: Exception) {
                 error = e.message ?: "Kuch gadbad hui"

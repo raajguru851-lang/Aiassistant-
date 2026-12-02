@@ -29,8 +29,8 @@ fun ChatScreen(vm: ChatViewModel) {
     if (vm.apiKey.isEmpty()) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Claude API Key") },
-            text = { OutlinedTextField(keyInput, { keyInput = it }, singleLine = true, label = { Text("sk-ant-...") }) },
+            title = { Text("Gemini API Key") },
+            text = { OutlinedTextField(keyInput, { keyInput = it }, singleLine = true, label = { Text("AIza...") }) },
             confirmButton = { TextButton({ if (keyInput.isNotBlank()) vm.saveKey(keyInput) }) { Text("Save") } }
         )
     }
